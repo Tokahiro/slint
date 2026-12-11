@@ -772,10 +772,12 @@ fn build(l: &mut Loader) {
         //! ### backdrop-wide-blur
         //! <SlintProperty propName="backdrop-wide-blur" typeName="length"/>
         //! The standard deviation of a second Gaussian blur of the backdrop, for a backdrop shader that reads it.
+        //! Zero or negative values give that shader the unblurred backdrop.
         //!
         //! ### backdrop-reach
         //! <SlintProperty propName="backdrop-reach" typeName="length"/>
         //! How far from a pixel the backdrop shader reads the backdrop.
+        //! Zero or negative values let it read the backdrop only at the pixel it draws.
         //!
         //! ### backdrop-param-1
         //! <SlintProperty propName="backdrop-param-1" typeName="float"/>
