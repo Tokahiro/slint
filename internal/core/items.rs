@@ -1929,10 +1929,17 @@ declare_item_vtable! {
 #[pin]
 pub struct BackdropBlur {
     pub blur: Property<LogicalLength>,
-    pub refraction: Property<LogicalLength>,
-    pub bezel: Property<LogicalLength>,
-    pub dispersion: Property<f32>,
-    pub edge_light: Property<f32>,
+    pub wide_blur: Property<LogicalLength>,
+    pub shader: Property<SharedString>,
+    pub reach: Property<LogicalLength>,
+    pub param_1: Property<f32>,
+    pub param_2: Property<f32>,
+    pub param_3: Property<f32>,
+    pub param_4: Property<f32>,
+    pub param_5: Property<f32>,
+    pub param_6: Property<f32>,
+    pub param_7: Property<f32>,
+    pub param_8: Property<f32>,
     pub border_top_left_radius: Property<LogicalLength>,
     pub border_top_right_radius: Property<LogicalLength>,
     pub border_bottom_left_radius: Property<LogicalLength>,
@@ -2030,9 +2037,10 @@ impl Item for BackdropBlur {
         _self_rc: &ItemRc,
         geometry: LogicalRect,
     ) -> LogicalRect {
-        // Gaussian blurs sample up to three standard deviations away.
+        // Gaussian blurs sample up to three standard deviations away, and the shader up to `reach`.
         // Covering that margin makes partial rendering redraw it along with the blur.
-        let margin = LogicalLength::new(self.blur().get().max(0 as Coord) * 3 as Coord);
+        let blur = self.blur().get().max(self.wide_blur().get()).max(0 as Coord);
+        let margin = LogicalLength::new(blur * 3 as Coord + self.reach().get().max(0 as Coord));
         geometry.outer_rect(euclid::SideOffsets2D::from_length_all_same(margin))
     }
 

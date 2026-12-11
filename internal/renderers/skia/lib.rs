@@ -35,10 +35,10 @@ type PhysicalSize = euclid::Size2D<f32, PhysicalPx>;
 type PhysicalPoint = euclid::Point2D<f32, PhysicalPx>;
 type PhysicalBorderRadius = BorderRadius<f32, PhysicalPx>;
 
+mod backdrop_shader;
 mod cached_image;
 mod font_cache;
 mod itemrenderer;
-mod lens;
 
 #[cfg(skia_backend_software)]
 pub mod software_surface;
@@ -64,6 +64,7 @@ pub use wgpu_renderer::SkiaWGPURendererGeneric;
 #[cfg(feature = "wgpu-30")]
 pub use wgpu_renderer::{SkiaWGPU30Renderer, SkiaWGPU30RendererExt};
 
+pub use backdrop_shader::register_backdrop_shader;
 use itemrenderer::to_skia_rect;
 pub use skia_safe;
 
@@ -759,7 +760,7 @@ impl SkiaRenderer {
         let window_adapter = self.window_adapter()?;
         let window = window_adapter.window();
 
-        surface.render(
+        let outcome = surface.render(
             window,
             surface_size,
             &|skia_canvas, gr_context, back_buffer_age| {
@@ -775,7 +776,9 @@ impl SkiaRenderer {
                 )
             },
             &self.pre_present_callback,
-        )
+        )?;
+        surface.purge_scratch_resources(!window.has_active_animations());
+        Ok(outcome)
     }
 
     fn render_to_canvas(
@@ -1252,6 +1255,21 @@ pub trait Surface {
 
     /// Drops the GPU resources Skia caches, such as glyph atlases and uploaded images.
     fn free_gpu_resources(&self) {}
+
+    /// Frees the scratch textures, such as layers, that the last frames left in Skia's cache.
+    /// With `idle`, it frees all of them; otherwise only those unused for a second.
+    fn purge_scratch_resources(&self, _idle: bool) {}
+}
+
+/// Skia keeps the texture of each layer for reuse until its cache budget runs out.
+/// The device allocator then holds a whole memory block for them while the window rests.
+fn purge_scratch_resources(gr_context: &mut skia_safe::gpu::DirectContext, idle: bool) {
+    let scratch = skia_safe::gpu::PurgeResourceOptions::ScratchResourcesOnly;
+    if idle {
+        gr_context.purge_unlocked_resources(scratch);
+    } else {
+        gr_context.perform_deferred_cleanup(core::time::Duration::from_secs(1), scratch);
+    }
 }
 
 pub trait SkiaRendererExt {

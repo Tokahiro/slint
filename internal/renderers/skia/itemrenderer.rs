@@ -946,16 +946,12 @@ impl ItemRenderer for SkiaItemRenderer<'_> {
         _self_rc: &ItemRc,
         size: LogicalSize,
     ) {
-        let sigma = (backdrop_blur.blur() * self.scale_factor).get();
-        let refraction = (backdrop_blur.refraction() * self.scale_factor).get();
         // Skia reads the backdrop around the bounds too, see `BackdropBlur::bounding_rect`.
-        let blur = if sigma > 0. {
-            skia_safe::image_filters::blur((sigma, sigma), None, None, None)
+        let blur = super::backdrop_shader::blur((backdrop_blur.blur() * self.scale_factor).get());
+        let shader = backdrop_blur.shader();
+        let filter = if shader.is_empty() {
+            blur
         } else {
-            None
-        };
-        let bezel = (backdrop_blur.bezel() * self.scale_factor).get();
-        let filter = if refraction > 0. && bezel > 0. {
             let physical_size = size * self.scale_factor;
             // The corners as the clip below draws them, where Skia shrinks radii too large for
             // their sides.
@@ -964,23 +960,30 @@ impl ItemRenderer for SkiaItemRenderer<'_> {
                 &(backdrop_blur.logical_border_radius() * self.scale_factor),
             );
             let corner = |corner| shape.radii(corner).x;
-            super::lens::filter(
-                blur.clone(),
-                [physical_size.width, physical_size.height],
-                [
+            let uniforms = super::backdrop_shader::Uniforms {
+                size: [physical_size.width, physical_size.height],
+                radii: [
                     corner(skia_safe::rrect::Corner::UpperLeft),
                     corner(skia_safe::rrect::Corner::UpperRight),
                     corner(skia_safe::rrect::Corner::LowerRight),
                     corner(skia_safe::rrect::Corner::LowerLeft),
                 ],
-                refraction,
-                bezel,
-                backdrop_blur.dispersion(),
-                backdrop_blur.edge_light(),
-            )
-            .or(blur)
-        } else {
-            blur
+                scale: self.scale_factor.get(),
+                params: [
+                    backdrop_blur.param_1(),
+                    backdrop_blur.param_2(),
+                    backdrop_blur.param_3(),
+                    backdrop_blur.param_4(),
+                    backdrop_blur.param_5(),
+                    backdrop_blur.param_6(),
+                    backdrop_blur.param_7(),
+                    backdrop_blur.param_8(),
+                ],
+            };
+            let wide_sigma = (backdrop_blur.wide_blur() * self.scale_factor).get();
+            let reach = (backdrop_blur.reach() * self.scale_factor).get().max(0.);
+            super::backdrop_shader::filter(&shader, blur.clone(), wide_sigma, &uniforms, reach)
+                .or(blur)
         };
         let Some(filter) = filter else {
             return;
