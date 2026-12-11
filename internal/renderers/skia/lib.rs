@@ -35,10 +35,10 @@ type PhysicalSize = euclid::Size2D<f32, PhysicalPx>;
 type PhysicalPoint = euclid::Point2D<f32, PhysicalPx>;
 type PhysicalBorderRadius = BorderRadius<f32, PhysicalPx>;
 
+mod backdrop_shader;
 mod cached_image;
 mod font_cache;
 mod itemrenderer;
-mod lens;
 
 #[cfg(skia_backend_software)]
 pub mod software_surface;
@@ -64,6 +64,7 @@ pub use wgpu_renderer::SkiaWGPURendererGeneric;
 #[cfg(feature = "wgpu-30")]
 pub use wgpu_renderer::{SkiaWGPU30Renderer, SkiaWGPU30RendererExt};
 
+pub use backdrop_shader::register_backdrop_shader;
 use itemrenderer::to_skia_rect;
 pub use skia_safe;
 

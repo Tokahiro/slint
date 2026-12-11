@@ -760,26 +760,54 @@ fn build(l: &mut Loader) {
         //! <SlintProperty propName="backdrop-blur" typeName="length"/>
         //! The standard deviation of the Gaussian blur applied to the backdrop. Zero or negative values disable the blur.
         //!
-        //! ### backdrop-refraction
-        //! <SlintProperty propName="backdrop-refraction" typeName="length"/>
-        //! How far the rectangle bends the backdrop at its edge, as the rounded edge of thick glass does: at the edge,
-        //! the backdrop from this far inside shows, and the bend eases off to nothing `backdrop-bezel` in from the edge.
-        //! It bends the blurred backdrop, and works with a `backdrop-blur` of zero too. Zero or negative values disable it.
+        //! ### backdrop-shader
+        //! <SlintProperty propName="backdrop-shader" typeName="string"/>
+        //! The name of a Skia shader that the application registered with `i_slint_renderer_skia::register_backdrop_shader`.
+        //! The shader draws the backdrop within the rectangle's rounded shape.
+        //! It reads the backdrop blurred by `backdrop-blur` and, where it asks for them,
+        //! the backdrop unblurred and blurred by `backdrop-wide-blur`.
+        //! Only the Skia renderer draws it.
+        //! An empty or unknown name draws the backdrop with `backdrop-blur` alone.
         //!
-        //! ### backdrop-bezel
-        //! <SlintProperty propName="backdrop-bezel" typeName="length"/>
-        //! How wide the rounded edge is that bends the backdrop, in from the rectangle's edge. Zero or negative values
-        //! disable the bend.
+        //! ### backdrop-wide-blur
+        //! <SlintProperty propName="backdrop-wide-blur" typeName="length"/>
+        //! The standard deviation of a second Gaussian blur of the backdrop, for a backdrop shader that reads it.
         //!
-        //! ### backdrop-dispersion
-        //! <SlintProperty propName="backdrop-dispersion" typeName="float"/>
-        //! How much further the edge bends red than green, and blue less, as a share of the bend: a faint colour fringe.
+        //! ### backdrop-reach
+        //! <SlintProperty propName="backdrop-reach" typeName="length"/>
+        //! How far from a pixel the backdrop shader reads the backdrop.
         //!
-        //! ### backdrop-edge-light
-        //! <SlintProperty propName="backdrop-edge-light" typeName="float"/>
-        //! How strongly the rounded edge brightens toward the rim, most where it faces the top left, as glass reflects more
-        //! light where it is seen at a slant, and how dark the line just inside that gloss is, where thick glass turns the
-        //! light away. Zero disables both.
+        //! ### backdrop-param-1
+        //! <SlintProperty propName="backdrop-param-1" typeName="float"/>
+        //! A number for the backdrop shader, which reads it as `params.x`.
+        //!
+        //! ### backdrop-param-2
+        //! <SlintProperty propName="backdrop-param-2" typeName="float"/>
+        //! A number for the backdrop shader, which reads it as `params.y`.
+        //!
+        //! ### backdrop-param-3
+        //! <SlintProperty propName="backdrop-param-3" typeName="float"/>
+        //! A number for the backdrop shader, which reads it as `params.z`.
+        //!
+        //! ### backdrop-param-4
+        //! <SlintProperty propName="backdrop-param-4" typeName="float"/>
+        //! A number for the backdrop shader, which reads it as `params.w`.
+        //!
+        //! ### backdrop-param-5
+        //! <SlintProperty propName="backdrop-param-5" typeName="float"/>
+        //! A number for the backdrop shader, which reads it as `params2.x`.
+        //!
+        //! ### backdrop-param-6
+        //! <SlintProperty propName="backdrop-param-6" typeName="float"/>
+        //! A number for the backdrop shader, which reads it as `params2.y`.
+        //!
+        //! ### backdrop-param-7
+        //! <SlintProperty propName="backdrop-param-7" typeName="float"/>
+        //! A number for the backdrop shader, which reads it as `params2.z`.
+        //!
+        //! ### backdrop-param-8
+        //! <SlintProperty propName="backdrop-param-8" typeName="float"/>
+        //! A number for the backdrop shader, which reads it as `params2.w`.
     } }
 
     element! {
@@ -2429,10 +2457,17 @@ fn build(l: &mut Loader) {
 
     item! { BackdropBlur: Empty {
         in property <length> blur;
-        in property <length> refraction;
-        in property <length> bezel;
-        in property <float> dispersion;
-        in property <float> edge-light;
+        in property <length> wide-blur;
+        in property <string> shader;
+        in property <length> reach;
+        in property <float> param-1;
+        in property <float> param-2;
+        in property <float> param-3;
+        in property <float> param-4;
+        in property <float> param-5;
+        in property <float> param-6;
+        in property <float> param-7;
+        in property <float> param-8;
         in property <length> border-top-left-radius;
         in property <length> border-top-right-radius;
         in property <length> border-bottom-left-radius;

@@ -15,14 +15,17 @@ export component Test inherits Window {
     }
 
     Image {
-        backdrop-refraction: 12px;
-//                           >   <error{'backdrop-refraction' only works on a 'Rectangle'; set it on a 'Rectangle' behind this element}
+        backdrop-shader: "lens";
+//                       >     <error{'backdrop-shader' only works on a 'Rectangle'; set it on a 'Rectangle' behind this element}
     }
 
     Rectangle {
-        backdrop-refraction: 12px;
-        backdrop-bezel: 20px;
-        backdrop-dispersion: 0.03;
-        backdrop-edge-light: 0.5;
+        backdrop-shader: "lens";
+        backdrop-wide-blur: 8px;
+        backdrop-reach: 12px;
+        backdrop-param-1: 12;
+        backdrop-param-4: 0.5;
+        backdrop-param-5: 1;
+        backdrop-param-8: 0.25;
     }
 }

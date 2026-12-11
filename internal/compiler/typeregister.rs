@@ -333,10 +333,17 @@ pub const RESERVED_INNER_SHADOW_PROPERTIES: &[(&str, Type)] = &[
 
 pub const RESERVED_BACKDROP_BLUR_PROPERTIES: &[(&str, Type)] = &[
     ("backdrop-blur", Type::LogicalLength),
-    ("backdrop-refraction", Type::LogicalLength),
-    ("backdrop-bezel", Type::LogicalLength),
-    ("backdrop-dispersion", Type::Float32),
-    ("backdrop-edge-light", Type::Float32),
+    ("backdrop-wide-blur", Type::LogicalLength),
+    ("backdrop-shader", Type::String),
+    ("backdrop-reach", Type::LogicalLength),
+    ("backdrop-param-1", Type::Float32),
+    ("backdrop-param-2", Type::Float32),
+    ("backdrop-param-3", Type::Float32),
+    ("backdrop-param-4", Type::Float32),
+    ("backdrop-param-5", Type::Float32),
+    ("backdrop-param-6", Type::Float32),
+    ("backdrop-param-7", Type::Float32),
+    ("backdrop-param-8", Type::Float32),
 ];
 
 pub const RESERVED_TRANSFORM_PROPERTIES: &[(&str, Type)] = &[

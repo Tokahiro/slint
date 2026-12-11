@@ -202,12 +202,19 @@ fn inject_shadow_element_in_repeated_element(
 }
 
 /// The `backdrop-*` properties of a `Rectangle`, each with the `BackdropBlur` property it sets.
-const BACKDROP_PROPERTIES: [(&str, &str); 5] = [
+const BACKDROP_PROPERTIES: [(&str, &str); 12] = [
     ("backdrop-blur", "blur"),
-    ("backdrop-refraction", "refraction"),
-    ("backdrop-bezel", "bezel"),
-    ("backdrop-dispersion", "dispersion"),
-    ("backdrop-edge-light", "edge-light"),
+    ("backdrop-wide-blur", "wide-blur"),
+    ("backdrop-shader", "shader"),
+    ("backdrop-reach", "reach"),
+    ("backdrop-param-1", "param-1"),
+    ("backdrop-param-2", "param-2"),
+    ("backdrop-param-3", "param-3"),
+    ("backdrop-param-4", "param-4"),
+    ("backdrop-param-5", "param-5"),
+    ("backdrop-param-6", "param-6"),
+    ("backdrop-param-7", "param-7"),
+    ("backdrop-param-8", "param-8"),
 ];
 
 // The Rectangle's name of the BackdropBlur's `property`.
