@@ -219,6 +219,11 @@ impl TextParagraph {
                 .flatten();
             let mut glyph_index = 0;
             let mut run_index = 0;
+            let last_run = line
+                .items()
+                .filter(|item| matches!(item, parley::PositionedLayoutItem::GlyphRun(_)))
+                .count()
+                .checked_sub(1);
             for item in line.items() {
                 match item {
                     parley::PositionedLayoutItem::GlyphRun(glyph_run) => {
@@ -268,7 +273,11 @@ impl TextParagraph {
                                 default_stroke_brush,
                                 para_y,
                                 glyph_x_range,
-                                &mut glyph_run.positioned_glyphs().filter(&mut is_printable),
+                                &mut glyph_run.positioned_glyphs().filter(&mut is_printable).chain(
+                                    (Some(this_run) == last_run)
+                                        .then(|| self.hyphen_after(index, &glyph_run))
+                                        .flatten(),
+                                ),
                                 selection.map(|selection| &selection.foreground),
                                 line_spans.unwrap_or_default(),
                             );

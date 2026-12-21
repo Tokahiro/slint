@@ -490,3 +490,146 @@ fn test_control_glyphs() {
         .collect::<Vec<_>>();
     assert_eq!(missing_glyphs, paragraph.control_glyphs(&line));
 }
+
+/// "Technikbegeistert" with a soft hyphen at each syllable break.
+const SYLLABLES: &str = "Tech\u{ad}nik\u{ad}be\u{ad}geis\u{ad}tert";
+
+fn wrapped(text: &str, width: f32) -> Layout {
+    layout_text_with_builder(
+        text,
+        super::shaping::wrap_builder_for_tests(),
+        LayoutOptions { max_width: Some(LogicalLength::new(width)), ..Default::default() },
+    )
+}
+
+fn unwrapped_width(text: &str) -> f32 {
+    layout_text(text).paragraphs[0].layout.full_width()
+}
+
+fn line_texts<'a>(text: &'a str, layout: &Layout) -> Vec<&'a str> {
+    layout.paragraphs[0].layout.lines().map(|line| &text[line.text_range()]).collect()
+}
+
+#[test]
+fn a_line_broken_at_a_soft_hyphen_ends_in_a_hyphen_that_fits() {
+    let width = unwrapped_width("Technikbegeis") + 12.;
+    let layout = wrapped(SYLLABLES, width);
+    let paragraph = &layout.paragraphs[0];
+    assert_eq!(line_texts(SYLLABLES, &layout), ["Tech\u{ad}nik\u{ad}be\u{ad}geis\u{ad}", "tert"]);
+    assert_eq!(paragraph.hyphens.len(), 1);
+    let hyphen = paragraph.hyphens[0];
+    assert_eq!(hyphen.line, 0);
+    assert!(hyphen.glyph.advance > 0.);
+    let first = paragraph.layout.lines().next().unwrap();
+    assert!(first.metrics().advance + hyphen.glyph.advance <= width);
+}
+
+#[test]
+fn a_hyphen_that_does_not_fit_moves_the_break_to_an_earlier_soft_hyphen() {
+    // "Technikbe" fits, but not with a hyphen after it.
+    let width = unwrapped_width("Technikbe") + 0.5;
+    let layout = wrapped(SYLLABLES, width);
+    let lines = line_texts(SYLLABLES, &layout);
+    assert_eq!(lines[0], "Tech\u{ad}nik\u{ad}");
+    let paragraph = &layout.paragraphs[0];
+    assert!(paragraph.hyphens.iter().any(|hyphen| hyphen.line == 0));
+    for hyphen in &paragraph.hyphens {
+        let line = paragraph.layout.get(hyphen.line).unwrap();
+        assert!(line.metrics().advance + hyphen.glyph.advance <= width, "{lines:?}");
+    }
+}
+
+#[test]
+fn no_hyphen_without_a_soft_hyphen_or_at_the_paragraph_end() {
+    let width = unwrapped_width("Technikbe");
+    let plain = wrapped("Technikbegeistert", width);
+    assert!(plain.paragraphs[0].hyphens.is_empty());
+    let closing = "Tech\u{ad}nik\u{ad}";
+    let ending = wrapped(closing, 1000.);
+    assert!(ending.paragraphs[0].hyphens.is_empty());
+}
+
+#[test]
+fn a_word_that_fits_a_line_of_its_own_moves_down_whole() {
+    let text = "Die Tech\u{ad}nik\u{ad}be\u{ad}geis\u{ad}tert";
+    let width = unwrapped_width("Technikbegeistert") + 2.;
+    let layout = wrapped(text, width);
+    assert_eq!(line_texts(text, &layout), ["Die ", "Tech\u{ad}nik\u{ad}be\u{ad}geis\u{ad}tert"]);
+    assert!(layout.paragraphs[0].hyphens.is_empty());
+}
+
+#[test]
+fn a_word_too_long_for_a_line_moves_down_and_splits_there() {
+    let text = "Die Tech\u{ad}nik\u{ad}be\u{ad}geis\u{ad}tert";
+    let width = unwrapped_width("Technikbegeis") + 12.;
+    let layout = wrapped(text, width);
+    assert_eq!(
+        line_texts(text, &layout),
+        ["Die ", "Tech\u{ad}nik\u{ad}be\u{ad}geis\u{ad}", "tert"]
+    );
+    let hyphens: Vec<usize> =
+        layout.paragraphs[0].hyphens.iter().map(|hyphen| hyphen.line).collect();
+    assert_eq!(hyphens, [1]);
+}
+
+#[test]
+fn a_no_break_space_keeps_its_word_on_the_line() {
+    let text = "50\u{a0}Tech\u{ad}nik\u{ad}be\u{ad}geis\u{ad}tert";
+    let width = unwrapped_width("50 Technikbe") + 12.;
+    let layout = wrapped(text, width);
+    assert_eq!(line_texts(text, &layout)[0], "50\u{a0}Tech\u{ad}nik\u{ad}be\u{ad}");
+}
+
+#[test]
+fn right_aligned_lines_end_at_the_width_with_their_hyphen() {
+    let text = "Die Tech\u{ad}nik\u{ad}be\u{ad}geis\u{ad}tert";
+    let width = unwrapped_width("Technikbegeis") + 12.;
+    let layout = layout_text_with_builder(
+        text,
+        super::shaping::wrap_builder_for_tests(),
+        LayoutOptions {
+            max_width: Some(LogicalLength::new(width)),
+            horizontal_align: TextHorizontalAlignment::Right,
+            ..Default::default()
+        },
+    );
+    let paragraph = &layout.paragraphs[0];
+    assert_eq!(paragraph.layout.len(), 3);
+    for (index, line) in paragraph.layout.lines().enumerate() {
+        let metrics = line.metrics();
+        let hyphen = paragraph
+            .hyphens
+            .iter()
+            .find(|hyphen| hyphen.line == index)
+            .map_or(0., |hyphen| hyphen.glyph.advance);
+        let end = metrics.offset + metrics.advance - metrics.hanging_advance + hyphen;
+        assert!((end - width).abs() < 0.5, "line {index} ends at {end}, not {width}");
+    }
+}
+
+#[test]
+fn char_wrap_breaks_without_a_hyphen() {
+    let width = unwrapped_width("Technikbegeis") + 12.;
+    let builder = super::shaping::LayoutWithoutLineBreaksBuilder::new(
+        None,
+        None,
+        TextWrap::CharWrap,
+        None,
+        ScaleFactor::new(1.0),
+    );
+    let layout = layout_text_with_builder(
+        SYLLABLES,
+        builder,
+        LayoutOptions { max_width: Some(LogicalLength::new(width)), ..Default::default() },
+    );
+    assert!(layout.paragraphs[0].layout.len() > 1);
+    assert!(layout.paragraphs[0].hyphens.is_empty());
+}
+
+#[test]
+fn a_leading_space_leaves_no_empty_line() {
+    let text = " Tech\u{ad}nik\u{ad}be\u{ad}geis\u{ad}tert";
+    let width = unwrapped_width("Technikbegeis") + 12.;
+    let layout = wrapped(text, width);
+    assert_eq!(line_texts(text, &layout), [" Tech\u{ad}nik\u{ad}be\u{ad}geis\u{ad}", "tert"]);
+}
