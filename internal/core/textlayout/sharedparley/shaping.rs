@@ -292,6 +292,20 @@ pub(super) fn create_text_paragraphs(
                 .char_indices()
                 .filter_map(|(index, c)| c.is_control().then_some(index))
                 .collect();
+            let soft_hyphens: Vec<usize> = match layout_builder.text_wrap {
+                TextWrap::WordWrap => text
+                    .char_indices()
+                    .filter_map(|(index, c)| (c == super::hyphen::SOFT_HYPHEN).then_some(index))
+                    .collect(),
+                TextWrap::NoWrap | TextWrap::CharWrap => Vec::new(),
+            };
+            let breaking_spaces = if soft_hyphens.is_empty() {
+                Vec::new()
+            } else {
+                text.char_indices()
+                    .filter_map(|(index, c)| super::hyphen::breaks_after(c).then_some(index))
+                    .collect()
+            };
 
             let layout = layout_builder.build(font_context, text, formatting, Some(link_color));
 
@@ -302,6 +316,9 @@ pub(super) fn create_text_paragraphs(
                 links,
                 code_ranges,
                 control_characters,
+                soft_hyphens,
+                breaking_spaces,
+                hyphens: Vec::new(),
             }
         };
 
@@ -426,4 +443,10 @@ pub(super) struct TextParagraph {
     pub(super) code_ranges: std::vec::Vec<Range<usize>>,
     /// Ascending byte offsets of the control characters in the paragraph's text.
     pub(super) control_characters: std::vec::Vec<usize>,
+    /// Ascending byte offsets of the soft hyphens (U+00AD) in the paragraph's text, where it
+    /// wraps at words.
+    pub(super) soft_hyphens: std::vec::Vec<usize>,
+    /// Ascending byte offsets of the spaces a line may break after in the paragraph's text.
+    pub(super) breaking_spaces: std::vec::Vec<usize>,
+    pub(super) hyphens: std::vec::Vec<super::hyphen::LineHyphen>,
 }
