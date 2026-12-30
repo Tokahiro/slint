@@ -112,7 +112,8 @@ impl<T: InterpolatedPropertyValue + Clone> PropertyValueAnimationData<T> {
         }
     }
 
-    /// A spring with duration <= 0 (and no mass/stiffness/damping override) can't be simulated
+    /// A spring with duration <= 0 (and no mass/stiffness/damping override) can't be simulated,
+    /// nor one from or to a value that isn't a number: it would never settle.
     fn compute_spring(
         details: &PropertyAnimation,
         from_value: &T,
@@ -139,6 +140,9 @@ impl<T: InterpolatedPropertyValue + Clone> PropertyValueAnimationData<T> {
                 // -1 so that the spring knows to go to 0; re-express the carried-over velocity
                 // (in property units/sec) in the spring's -1..=0-relative units.
                 let delta = to_value.as_ref().map_or(0.0, |tv| from_value.scalar_delta(tv));
+                if !delta.is_finite() {
+                    return None;
+                }
                 let v0 = if delta != 0.0 { initial_velocity / delta } else { 0.0 };
                 Some(SpringRegime::new(-1.0, v0, w_n, zeta))
             })
@@ -1662,6 +1666,22 @@ mod animation_tests {
             slope_after > slope_before * 0.5,
             "velocity was not carried over through the binding-triggered retarget path: slope_before={slope_before}, slope_after={slope_after}"
         );
+    }
+
+    #[test]
+    fn spring_from_nan_ends_at_its_target() {
+        let prop = Rc::pin(Property::<f32>::new(f32::NAN));
+        let details = PropertyAnimation {
+            duration: 100,
+            easing: crate::animations::EasingCurve::Spring(0.0),
+            ..PropertyAnimation::default()
+        };
+        let start_time = crate::animations::current_tick();
+        prop.as_ref().set_animated_value(1.0, details);
+        crate::animations::CURRENT_ANIMATION_DRIVER.with(|driver| {
+            driver.update_animations(start_time + core::time::Duration::from_millis(1000))
+        });
+        assert_eq!(prop.as_ref().get(), 1.0);
     }
 
     #[test]
