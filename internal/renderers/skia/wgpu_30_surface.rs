@@ -519,6 +519,8 @@ impl crate::Surface for WGPUSurface {
                 .ok_or_else(|| PlatformError::from("hdr: the 8-bit layer could not be made"))?;
             callback(layer.canvas(), Some(gr_context), 0)?;
             hdr.compose(&mut layer, skia_surface.canvas())?;
+            // The callback flushed only what it drew into the layer, and `submit` flushes nothing.
+            gr_context.flush(None).map_err(|err| format!("Skia renderer: {err}"))?;
         } else {
             callback(skia_surface.canvas(), Some(gr_context), 0)?;
         }
