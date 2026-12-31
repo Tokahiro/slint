@@ -385,7 +385,8 @@ pub trait RendererSealed {
 
     fn set_window_adapter(&self, _window_adapter: &Rc<dyn WindowAdapter>);
 
-    /// Drops what the renderer keeps of the frames it drew, in main memory and on the GPU.
+    /// Drops what the renderer keeps of the frames it drew, in main memory and on the GPU,
+    /// but for the layouts of texts.
     /// Call it for a window that nobody sees for a while, and request a redraw afterwards:
     /// the renderer then no longer knows what changed since the last frame.
     fn free_caches(&self) {}

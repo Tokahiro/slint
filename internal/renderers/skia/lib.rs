@@ -631,11 +631,16 @@ impl SkiaRenderer {
 
     /// Releases every cache that holds a GPU-backed resource.
     fn clear_graphics_caches(&self) {
+        self.clear_drawing_caches();
+        self.text_layout_cache.clear_all();
+    }
+
+    /// Releases the caches that only drawing uses.
+    fn clear_drawing_caches(&self) {
         self.image_cache.clear_all();
         self.layer_cache.clear_all();
         self.path_cache.clear_all();
         self.box_shadow_cache.clear();
-        self.text_layout_cache.clear_all();
     }
 
     /// Reset the surface to a new surface. (destroy the previously set surface if any)
@@ -1074,7 +1079,8 @@ impl i_slint_core::renderer::RendererSealed for SkiaRenderer {
     }
 
     fn free_caches(&self) {
-        self.clear_graphics_caches();
+        // The text layouts stay: an item's layout hears of a changed text only through its entry.
+        self.clear_drawing_caches();
         if let Some(partial_rendering_state) = self.partial_rendering_state() {
             partial_rendering_state.clear_cache();
         }
