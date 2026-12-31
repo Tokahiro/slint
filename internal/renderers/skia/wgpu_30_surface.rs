@@ -664,7 +664,10 @@ impl crate::Surface for WGPUSurface {
     }
 
     fn free_gpu_resources(&self) {
-        self.gr_context.borrow_mut().free_gpu_resources();
+        let gr_context = &mut self.gr_context.borrow_mut();
+        // Direct3D frees a texture only once the GPU is done with the commands that use it.
+        let _ = gr_context.flush_submit_and_sync_cpu();
+        gr_context.free_gpu_resources();
     }
 
     fn purge_scratch_resources(&self, idle: bool) {

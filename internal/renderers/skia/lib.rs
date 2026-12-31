@@ -1073,6 +1073,14 @@ impl i_slint_core::renderer::RendererSealed for SkiaRenderer {
         }
     }
 
+    fn free_caches(&self) {
+        self.clear_graphics_caches();
+        if let Some(partial_rendering_state) = self.partial_rendering_state() {
+            partial_rendering_state.clear_cache();
+        }
+        self.free_gpu_resources();
+    }
+
     fn window_adapter(&self) -> Option<Rc<dyn WindowAdapter>> {
         self.maybe_window_adapter
             .borrow()
