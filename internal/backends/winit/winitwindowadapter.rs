@@ -3,7 +3,7 @@
 
 //! This module contains the GraphicsWindow that used to be within corelib.
 
-// cspell:ignore accesskit borderless capslock corelib nesw webgl winit winsys xlib
+// cspell:ignore accesskit borderless capslock corelib nesw rmenu webgl winit winsys xlib
 
 use core::cell::{Cell, RefCell};
 #[cfg(target_os = "macos")]
@@ -26,6 +26,11 @@ use winit::event_loop::ActiveEventLoop;
 use winit::platform::web::WindowExtWebSys;
 #[cfg(target_family = "windows")]
 use winit::platform::windows::WindowExtWindows;
+#[cfg(target_os = "windows")]
+use {
+    std::collections::HashMap,
+    windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_RMENU},
+};
 
 use crate::drag_resize_window::{handle_cursor_move_for_resize, handle_resize};
 #[cfg(muda)]
@@ -503,6 +508,12 @@ pub struct WinitWindowAdapter {
     window: corelib::api::Window,
     pub(crate) self_weak: Weak<Self>,
     pending_redraw: Cell<bool>,
+    /// The modifiers held, without the Ctrl and Alt that Windows adds for AltGr.
+    #[cfg(target_os = "windows")]
+    modifiers: Cell<winit::keyboard::ModifiersState>,
+    /// The text each key that is down was pressed with, which its release repeats.
+    #[cfg(target_os = "windows")]
+    pressed_texts: RefCell<HashMap<winit::keyboard::PhysicalKey, SharedString>>,
     constraints: Cell<corelib::window::LayoutConstraints>,
     /// Indicates if the window is shown, from the perspective of the API user.
     shown: Cell<WindowVisibility>,
@@ -599,6 +610,10 @@ impl WinitWindowAdapter {
             window: corelib::api::Window::new(self_weak.clone() as _),
             self_weak: self_weak.clone(),
             pending_redraw: Default::default(),
+            #[cfg(target_os = "windows")]
+            modifiers: Default::default(),
+            #[cfg(target_os = "windows")]
+            pressed_texts: Default::default(),
             constraints: Default::default(),
             shown: Default::default(),
             window_level: Default::default(),
@@ -1607,12 +1622,30 @@ impl WinitWindowAdapter {
                     // The latter case should be treated as a shortcut, the former should not.
                     let text_without_modifiers =
                         to_slint_key(event, &event.key_without_modifiers());
-                    // Skip the fallback for dead keys so the accent composes instead of being inserted.
+                    // Skip the fallback for dead keys so the accent composes instead of being inserted,
+                    // and for AltGr, which types nothing where the layout has no character.
+                    // Winit reports neither Ctrl nor Alt for the right Alt key where it is AltGr.
+                    let alt_gr = !self.modifiers.get().alt_key()
+                        && unsafe { GetKeyState(VK_RMENU.0.into()) } < 0;
                     if text.is_empty()
                         && !text_without_modifiers.is_empty()
                         && !matches!(event.logical_key, winit::keyboard::Key::Dead(_))
+                        && !alt_gr
                     {
                         text = text_without_modifiers.clone();
+                    }
+                    if let Some(typed) = crate::windows_keyboard::typed_text(
+                        &event.logical_key,
+                        event.text.as_deref(),
+                        event.text_with_all_modifiers(),
+                    ) {
+                        text = typed;
+                    }
+                    let mut pressed_texts = self.pressed_texts.borrow_mut();
+                    if event.state.is_pressed() {
+                        pressed_texts.insert(event.physical_key, text.clone());
+                    } else if let Some(pressed) = pressed_texts.remove(&event.physical_key) {
+                        text = pressed;
                     }
                     text_without_modifiers
                 };
@@ -1656,6 +1689,8 @@ impl WinitWindowAdapter {
                 // A modifier's release can arrive as a key that doesn't map to the modifier,
                 // such as Shift's `Caps_Lock` level with xkb's `shift:both_capslock_cancel` (#14429).
                 let state = modifiers.state();
+                #[cfg(target_os = "windows")]
+                self.modifiers.set(state);
                 let mut held = corelib::items::KeyboardModifiers::default();
                 held.alt = state.alt_key();
                 held.shift = state.shift_key();

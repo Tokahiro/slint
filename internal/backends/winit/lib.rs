@@ -41,6 +41,8 @@ mod ios;
 #[cfg(target_os = "macos")]
 mod macos;
 mod touch_finger_id;
+#[cfg(any(target_os = "windows", test))]
+mod windows_keyboard;
 #[cfg(target_os = "windows")]
 mod windows_settings;
 
